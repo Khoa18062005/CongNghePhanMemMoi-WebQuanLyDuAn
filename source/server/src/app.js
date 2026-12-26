@@ -6,17 +6,19 @@ import taskRoutes from "./routes/task.routes.js";
 
 const app = express();
 
-// Cấu hình CORS đọc từ biến môi trường CLIENT_URL (hỗ trợ nhiều domain ngăn cách bởi dấu phẩy)
+// Cấu hình CORS đọc từ biến môi trường CLIENT_URL (hỗ trợ nhiều domain ngăn cách bởi dấu phẩy, tự bỏ dấu / ở cuối)
 const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
   .split(",")
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 
 app.use(
   cors({
     origin(origin, callback) {
       // Cho phép công cụ không gửi Origin (Postman, curl, Render health check)
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin) return callback(null, true);
+      const normalizedOrigin = origin.replace(/\/+$/, "");
+      if (allowedOrigins.includes(normalizedOrigin)) {
         return callback(null, true);
       }
       return callback(new Error(`Origin không được phép bởi CORS: ${origin}`));
@@ -25,6 +27,15 @@ app.use(
 );
 
 app.use(express.json());
+
+// Endpoint gốc để kiểm tra nhanh khi mở trực tiếp URL Render trên trình duyệt
+app.get("/", (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Todo App API đang hoạt động",
+    health: "/api/health",
+  });
+});
 
 // Endpoint kiểm tra sức khỏe server (dùng khi deploy lên Render)
 app.get("/api/health", (_req, res) => {

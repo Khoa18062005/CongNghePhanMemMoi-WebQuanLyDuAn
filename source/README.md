@@ -62,17 +62,22 @@ Mở trình duyệt tại: `http://localhost:5173`
 
 ## 3. Hướng dẫn Triển khai (TV3)
 
+> Lưu ý: Gốc GitHub repo là thư mục `Buổi 15/`, nên Root Directory là `source/server` (Render) và `source/client` (Vercel).
+
 ### Backend lên Render
-1. Tạo **Web Service** mới kết nối với repo GitHub.
-2. **Root Directory**: `server`
+1. Tạo **Web Service** mới kết nối với repo GitHub (nhánh `main`).
+2. **Root Directory**: `source/server`
 3. **Build Command**: `npm install`
 4. **Start Command**: `npm start`
-5. Thêm Environment Variables: `MONGODB_URI`, `CLIENT_URL`.
-6. Kiểm tra `https://<render-app>.onrender.com/api/health`.
+5. **Health Check Path**: `/api/health`
+6. Thêm Environment Variables: `MONGODB_URI`, `CLIENT_URL`.
+7. Kiểm tra `https://<render-app>.onrender.com/api/health`.
 
 ### Frontend lên Vercel
-1. Import repo GitHub vào Vercel.
-2. **Root Directory**: `client`
-3. **Framework Preset**: `Vite`
+1. Import repo GitHub vào Vercel (nhánh `main`).
+2. **Root Directory**: `source/client`
+3. **Framework Preset**: `Vite` (Build Command: `npm run build`, Output Directory: `dist`)
 4. Thêm Environment Variable: `VITE_API_URL=https://<render-app>.onrender.com/api`.
 5. Deploy xong, quay lại Render cập nhật `CLIENT_URL=https://<vercel-app>.vercel.app`.
+
+*(Xem hướng dẫn từng bước kèm xử lý lỗi phổ biến tại `../plan/DEPLOY.md`.)*

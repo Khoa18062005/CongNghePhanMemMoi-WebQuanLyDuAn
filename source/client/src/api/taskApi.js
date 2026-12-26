@@ -3,8 +3,9 @@
  * Đọc Base URL từ biến môi trường VITE_API_URL (xem client/.env.example).
  */
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api"
+).replace(/\/+$/, "");
 
 /**
  * Helper dùng chung cho native `fetch`.
