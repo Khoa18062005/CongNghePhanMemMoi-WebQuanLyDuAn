@@ -1,0 +1,20 @@
+{
+  "name": "todo-app-server",
+  "version": "1.0.0",
+  "description": "Backend Node.js + Express + MongoDB cho Todo App (Buổi 15)",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=18.11.0"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mongoose": "^8.12.1"
+  }
+}
