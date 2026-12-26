@@ -1,25 +1,34 @@
 import cors from "cors";
 import express from "express";
 import mongoose from "mongoose";
-import { errorHandler, notFoundHandler } from "./middlewares/error.middleware.js";
+import {
+  createHttpError,
+  errorHandler,
+  notFoundHandler,
+} from "./middlewares/error.middleware.js";
 import taskRoutes from "./routes/task.routes.js";
 
 const app = express();
 
 // Cấu hình CORS đọc từ biến môi trường CLIENT_URL (hỗ trợ nhiều domain ngăn cách bởi dấu phẩy)
-const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+function getAllowedOrigins() {
+  return (process.env.CLIENT_URL || "http://localhost:5173")
+    .split(",")
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+}
 
 app.use(
   cors({
     origin(origin, callback) {
       // Cho phép công cụ không gửi Origin (Postman, curl, Render health check)
-      if (!origin || allowedOrigins.includes(origin)) {
+      const normalizedOrigin = origin ? origin.replace(/\/+$/, "") : origin;
+      if (!normalizedOrigin || getAllowedOrigins().includes(normalizedOrigin)) {
         return callback(null, true);
       }
-      return callback(new Error(`Origin không được phép bởi CORS: ${origin}`));
+      return callback(
+        createHttpError(403, `Origin không được phép bởi CORS: ${origin}`)
+      );
     },
   })
 );
