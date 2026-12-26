@@ -83,12 +83,32 @@ export function toDateTimeLocalValue(isoOrDate) {
 }
 
 /**
- * Chuyển giá trị từ <input type="datetime-local" /> -> ISO 8601 UTC string.
+ * Chuyển giá trị từ <input type="datetime-local" /> ("YYYY-MM-DDTHH:mm") -> ISO 8601 UTC string.
+ * Parse tường minh theo giờ địa phương để hoạt động ổn định trên cả Safari và Chrome.
  * Trả về null nếu không hợp lệ.
  */
 export function fromDateTimeLocalValue(localValue) {
   if (!localValue || typeof localValue !== "string") return null;
-  const parsed = new Date(localValue);
+  const trimmed = localValue.trim();
+  const match = trimmed.match(
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/
+  );
+
+  let parsed;
+  if (match) {
+    const [, year, month, day, hour, minute, second = "0"] = match;
+    parsed = new Date(
+      Number(year),
+      Number(month) - 1,
+      Number(day),
+      Number(hour),
+      Number(minute),
+      Number(second)
+    );
+  } else {
+    parsed = new Date(trimmed);
+  }
+
   if (Number.isNaN(parsed.getTime())) return null;
   return parsed.toISOString();
 }

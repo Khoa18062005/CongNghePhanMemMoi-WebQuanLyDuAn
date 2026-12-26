@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   PRIORITY_META,
   PRIORITY_OPTIONS,
@@ -11,6 +11,21 @@ function buildQuickDeadline(daysOffset, hour, minute = 0) {
   date.setDate(date.getDate() + daysOffset);
   date.setHours(hour, minute, 0, 0);
   return toDateTimeLocalValue(date);
+}
+
+/**
+ * Giá trị deadline mặc định thật khi mở form tạo mới.
+ * Tránh lỗi trên Safari khi <input type="datetime-local" value="" /> hiển thị ngày giờ giả
+ * nhưng giá trị DOM thực chất vẫn là chuỗi rỗng.
+ */
+function buildDefaultDeadline() {
+  const now = new Date();
+  const todayEvening = new Date(now);
+  todayEvening.setHours(18, 0, 0, 0);
+  if (todayEvening > now) {
+    return toDateTimeLocalValue(todayEvening);
+  }
+  return buildQuickDeadline(1, 17, 0);
 }
 
 /**
@@ -29,6 +44,7 @@ export default function TaskFormModal({
   const [fieldErrors, setFieldErrors] = useState({});
   const [serverErrors, setServerErrors] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const deadlineInputRef = useRef(null);
 
   const isEditMode = Boolean(editingTask);
 
@@ -47,7 +63,7 @@ export default function TaskFormModal({
     } else {
       setTitle("");
       setDescription("");
-      setDeadline("");
+      setDeadline(buildDefaultDeadline());
       setPriority("Medium");
     }
 
@@ -69,7 +85,7 @@ export default function TaskFormModal({
 
   if (!isOpen) return null;
 
-  const validateClient = () => {
+  const validateClient = (currentDeadline) => {
     const errors = {};
     const trimmedTitle = title.trim();
     const trimmedDescription = description.trim();
@@ -84,9 +100,9 @@ export default function TaskFormModal({
       errors.description = "Mô tả tối đa 2000 ký tự";
     }
 
-    if (!deadline.trim()) {
+    if (!currentDeadline.trim()) {
       errors.deadline = "Hạn hoàn thành không được để trống";
-    } else if (!fromDateTimeLocalValue(deadline)) {
+    } else if (!fromDateTimeLocalValue(currentDeadline)) {
       errors.deadline = "Hạn hoàn thành phải là ngày giờ hợp lệ";
     }
 
@@ -101,11 +117,18 @@ export default function TaskFormModal({
     e.preventDefault();
     setServerErrors([]);
 
-    const errors = validateClient();
+    // Đọc đồng bộ từ DOM ref đề phòng Safari chưa kịp bắn onChange khi người dùng vừa chỉnh giờ
+    const effectiveDeadline =
+      deadlineInputRef.current?.value || deadline || "";
+    if (effectiveDeadline !== deadline) {
+      setDeadline(effectiveDeadline);
+    }
+
+    const errors = validateClient(effectiveDeadline);
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
-    const isoDeadline = fromDateTimeLocalValue(deadline);
+    const isoDeadline = fromDateTimeLocalValue(effectiveDeadline);
     if (!isoDeadline) {
       setFieldErrors({ deadline: "Hạn hoàn thành phải là ngày giờ hợp lệ" });
       return;
@@ -307,11 +330,18 @@ export default function TaskFormModal({
             </div>
 
             <input
+              ref={deadlineInputRef}
               id="task-deadline"
               type="datetime-local"
               value={deadline}
               disabled={isSubmitting}
               onChange={(e) => {
+                setDeadline(e.target.value);
+                if (fieldErrors.deadline) {
+                  setFieldErrors((prev) => ({ ...prev, deadline: undefined }));
+                }
+              }}
+              onInput={(e) => {
                 setDeadline(e.target.value);
                 if (fieldErrors.deadline) {
                   setFieldErrors((prev) => ({ ...prev, deadline: undefined }));
