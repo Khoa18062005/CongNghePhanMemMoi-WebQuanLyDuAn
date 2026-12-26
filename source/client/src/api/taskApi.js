@@ -9,45 +9,83 @@ const API_BASE_URL = (
 
 /**
  * Helper dùng chung cho native `fetch`.
- * Tự động parse JSON và ném Error khi response không ok (4xx / 5xx).
+ * Tự động parse JSON và ném Error (kèm status và errors[]) khi response không ok.
  */
 async function request(endpoint, options = {}) {
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-    ...options,
-  });
+  let response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+    });
+  } catch (err) {
+    if (err.name === "AbortError") {
+      throw err;
+    }
+    const networkError = new Error(
+      "Không thể kết nối tới máy chủ. Vui lòng kiểm tra Backend hoặc mạng."
+    );
+    networkError.isNetworkError = true;
+    throw networkError;
+  }
 
   const payload = await response.json().catch(() => null);
 
-  if (!response.ok) {
-    throw new Error(payload?.message || `Yêu cầu thất bại (${response.status})`);
+  if (!response.ok || payload?.success === false) {
+    const error = new Error(
+      payload?.message || `Yêu cầu thất bại (${response.status})`
+    );
+    error.status = response.status;
+    if (Array.isArray(payload?.errors)) {
+      error.errors = payload.errors;
+    }
+    throw error;
   }
 
   return payload;
 }
 
-export async function checkHealth() {
-  return request("/health");
+/**
+ * GET /api/health
+ */
+export async function checkHealth(options = {}) {
+  return request("/health", options);
 }
 
-// TODO(TV1): GET /api/tasks?filter=...&search=...
-export async function fetchTasks({ filter = "all", search = "" } = {}) {
+/**
+ * GET /api/tasks?filter=all|completed|incomplete|high|overdue&search=<keyword>
+ */
+export async function fetchTasks(
+  { filter = "all", search = "" } = {},
+  options = {}
+) {
   const params = new URLSearchParams();
-  if (filter && filter !== "all") params.set("filter", filter);
-  if (search.trim()) params.set("search", search.trim());
+  if (filter && filter !== "all") {
+    params.set("filter", filter);
+  }
+  const trimmedSearch = typeof search === "string" ? search.trim() : "";
+  if (trimmedSearch) {
+    params.set("search", trimmedSearch);
+  }
+
   const query = params.toString();
-  return request(`/tasks${query ? `?${query}` : ""}`);
+  return request(`/tasks${query ? `?${query}` : ""}`, options);
 }
 
-// TODO(TV1): GET /api/tasks/stats
-export async function fetchTaskStats() {
-  return request("/tasks/stats");
+/**
+ * GET /api/tasks/stats
+ */
+export async function fetchTaskStats(options = {}) {
+  return request("/tasks/stats", options);
 }
 
-// TODO(TV1): POST /api/tasks — body: { title, description, deadline, priority }
+/**
+ * POST /api/tasks — body: { title, description, deadline, priority }
+ */
 export async function createTask(taskData) {
   return request("/tasks", {
     method: "POST",
@@ -55,24 +93,30 @@ export async function createTask(taskData) {
   });
 }
 
-// TODO(TV1): PUT /api/tasks/:id — body: { title, description, deadline, priority }
+/**
+ * PUT /api/tasks/:id — body: { title, description, deadline, priority }
+ */
 export async function updateTask(id, taskData) {
-  return request(`/tasks/${id}`, {
+  return request(`/tasks/${encodeURIComponent(id)}`, {
     method: "PUT",
     body: JSON.stringify(taskData),
   });
 }
 
-// TODO(TV1): PATCH /api/tasks/:id/toggle
+/**
+ * PATCH /api/tasks/:id/toggle
+ */
 export async function toggleTask(id) {
-  return request(`/tasks/${id}/toggle`, {
+  return request(`/tasks/${encodeURIComponent(id)}/toggle`, {
     method: "PATCH",
   });
 }
 
-// TODO(TV1): DELETE /api/tasks/:id
+/**
+ * DELETE /api/tasks/:id
+ */
 export async function deleteTask(id) {
-  return request(`/tasks/${id}`, {
+  return request(`/tasks/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
 }
